@@ -333,48 +333,71 @@ write.csv(supp_table,
 cat("\nSupplementary table saved -", nrow(supp_table), "rows\n")
 
 ##############################################################
-# STEP 6: Curated table for main text - grouped by theme
-# (Run this independently any time, as long as 'supp_table' exists
-# in your session from Step 5 above)
+# STEP 6: Curated table for main text (Table 8) - grouped by theme
+# Built from the full fgsea results (all 130 significant sets), so terms
+# rrvgo could not cluster (e.g. GO:0005615) can still be included.
 ##############################################################
 # EDIT THIS LIST if your interpretation of the themes changes
 
 curated_ids_themes <- c(
-  "GO:0006457" = "Protein folding / ER-mitochondrial",
-  "GO:0005789" = "Protein folding / ER-mitochondrial",
-  "GO:0005783" = "Protein folding / ER-mitochondrial",
-  "GO:0005743" = "Protein folding / ER-mitochondrial",
-  "GO:0005634" = "Protein folding / ER-mitochondrial",
-  "GO:0005829" = "Protein folding / ER-mitochondrial",
-  "GO:0016491" = "Redox / proteolytic remodeling",
-  "GO:0006508" = "Redox / proteolytic remodeling",
-  "GO:0006869" = "Redox / proteolytic remodeling",
-  "GO:0031012" = "Redox / proteolytic remodeling",
-  "GO:0005764" = "Redox / proteolytic remodeling",
-  "GO:0009986" = "Redox / proteolytic remodeling",
-  "GO:0005524" = "Secondary / general cellular machinery",
-  "GO:0000398" = "Secondary / general cellular machinery",
-  "GO:0003924" = "Secondary / general cellular machinery",
-  "GO:0003682" = "Secondary / general cellular machinery",
-  "GO:0003729" = "Secondary / general cellular machinery",
-  "GO:0005525" = "Secondary / general cellular machinery",
-  "GO:0005730" = "Secondary / general cellular machinery",
-  "GO:0003723" = "Secondary / general cellular machinery",
-  "GO:0008017" = "Secondary / general cellular machinery",
-  "GO:0000139" = "Secondary / general cellular machinery"
+  # 1. Negative NES
+  "GO:0006457" = "Protein folding / ER / mitochondria",
+  "GO:0005783" = "Protein folding / ER / mitochondria",
+  "GO:0005789" = "Protein folding / ER / mitochondria",
+  "GO:0005743" = "Protein folding / ER / mitochondria",
+  "GO:0005739" = "Protein folding / ER / mitochondria",
+  "GO:0030134" = "Protein folding / ER / mitochondria",
+  # 2. Negative NES
+  "GO:0005730" = "RNA processing / ribosome biogenesis",
+  "GO:0005643" = "RNA processing / ribosome biogenesis",
+  "GO:0032040" = "RNA processing / ribosome biogenesis",
+  "GO:0000398" = "RNA processing / ribosome biogenesis",
+  "GO:0006364" = "RNA processing / ribosome biogenesis",
+  "GO:0003729" = "RNA processing / ribosome biogenesis",
+  # 3. Negative NES
+  "GO:0000278" = "Cell cycle / DNA replication",
+  "GO:0007059" = "Cell cycle / DNA replication",
+  "GO:0007052" = "Cell cycle / DNA replication",
+  "GO:0008017" = "Cell cycle / DNA replication",
+  "GO:0006270" = "Cell cycle / DNA replication",
+  # 4. Positive NES
+  "GO:0016491" = "Redox / metal binding",
+  "GO:0005507" = "Redox / metal binding",
+  "GO:0004500" = "Redox / metal binding",
+  "GO:0005506" = "Redox / metal binding",
+  # 5. Positive NES
+  "GO:0005615" = "Extracellular remodeling / protease inhibition",
+  "GO:0005576" = "Extracellular remodeling / protease inhibition",
+  "GO:0031012" = "Extracellular remodeling / protease inhibition",
+  "GO:0005764" = "Extracellular remodeling / protease inhibition",
+  "GO:0006869" = "Extracellular remodeling / protease inhibition",
+  "GO:0010951" = "Extracellular remodeling / protease inhibition",
+  "GO:0008191" = "Extracellular remodeling / protease inhibition",
+  "GO:0008061" = "Extracellular remodeling / protease inhibition",
+  # 6. Positive NES
+  "GO:0007218" = "Neuropeptide / GPCR signaling",
+  "GO:0008528" = "Neuropeptide / GPCR signaling",
+  "GO:0008188" = "Neuropeptide / GPCR signaling"
 )
 
-theme_order <- c("Protein folding / ER-mitochondrial",
-                 "Redox / proteolytic remodeling",
-                 "Secondary / general cellular machinery")
+theme_order <- unique(curated_ids_themes)
 
-curated_table <- supp_table %>%
-  filter(go %in% names(curated_ids_themes)) %>%
-  mutate(theme = curated_ids_themes[go],
-         theme = factor(theme, levels = theme_order)) %>%
+# Term names + ontologies from the rrvgo output. GO:0005615 is not in the
+# current GO.db, so it is filled in by hand.
+term_info <- combined %>%
+  dplyr::select(go, term, ontology) %>%
+  bind_rows(data.frame(go = "GO:0005615", term = "extracellular space", ontology = "CC")) %>%
+  distinct(go, .keep_all = TRUE)
+
+curated_table <- fgsea_sig %>%
+  filter(pathway %in% names(curated_ids_themes)) %>%
+  dplyr::select(go = pathway, NES, padj, size) %>%
+  left_join(term_info, by = "go") %>%
+  mutate(theme = factor(curated_ids_themes[go], levels = theme_order)) %>%
   dplyr::select(theme, go, term, ontology, NES, padj, size) %>%
   arrange(theme, padj)
 
+stopifnot(nrow(curated_table) == length(curated_ids_themes))   # all 32 terms found
 write.csv(curated_table,
           file.path(output_dir, "Table_3_2_Interaction_fgsea_curated.csv"),
           row.names = FALSE)
